@@ -6,8 +6,9 @@ button,select{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:22px 5vw;position:sticky;top:0;z-index:5;background:linear-gradient(var(--obs),rgba(11,12,10,.85));backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .nav nav{display:flex;gap:28px}.nav a{color:var(--steel);text-decoration:none;font-size:.95rem}.nav a:hover{color:var(--bone)}
-.logo{font-family:var(--serif);font-size:1.9rem;font-weight:400;color:var(--bone)!important;text-decoration:none;letter-spacing:.02em}
-.logo i{color:var(--gold)}
+.brandmark{display:flex;align-items:center;gap:16px;text-decoration:none}
+.brandmark .mono{height:46px;width:auto}.brandmark .nome{height:20px;width:auto}
+.flogo{height:130px;width:auto}
 .bag{justify-self:end;background:none;border:1px solid var(--line);padding:8px 18px;border-radius:2px}
 .bag:hover{border-color:var(--gold)}
 .hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:calc(100vh - 80px);padding:0 5vw;overflow:hidden;background:radial-gradient(circle at 72% 50%,rgba(217,203,123,.12),transparent 55%)}
@@ -42,8 +43,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 .trust h4{font-family:var(--serif);font-weight:400;font-size:1.5rem;margin-bottom:8px}.trust p{color:var(--steel);max-width:34ch}
 .concierge{text-align:center;padding:110px 5vw;background:var(--gra);border-block:1px solid var(--line)}
 .concierge h2{font-family:var(--serif);font-weight:300;font-size:clamp(2rem,4vw,3.4rem);margin-bottom:32px}
-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:36px 5vw;color:var(--steel);font-size:.9rem}
-footer .logo{font-size:1.4rem}
+footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;padding:48px 5vw;color:var(--steel);font-size:.9rem}
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:8}
 .detail{position:fixed;z-index:10;inset:5vh 5vw;max-width:1100px;margin:auto;background:var(--obs);border:1px solid var(--line);display:grid;grid-template-columns:1.1fr 1fr;overflow:auto}
 .dview{display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a2b25,var(--gra) 72%);min-height:360px;padding:30px}
@@ -62,7 +62,7 @@ dt{color:var(--steel)}
 .err{color:#e08a8a;margin-bottom:12px}
 @media(max-width:860px){
   .hero{grid-template-columns:1fr;padding-top:40px;text-align:left}.stage svg{width:78vw}
-  .nav nav{display:none}.nav{grid-template-columns:auto 1fr}.logo{font-size:1.6rem}
+  .nav nav{display:none}.nav{grid-template-columns:auto 1fr}.brandmark .mono{height:36px}.brandmark .nome{height:15px}
   .trust{grid-template-columns:1fr;gap:32px}
   .detail{inset:0;grid-template-columns:1fr}.dinfo{padding:28px 22px}
 }

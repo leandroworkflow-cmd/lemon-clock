@@ -1,0 +1,223 @@
+import { useEffect, useId, useMemo, useState } from 'react'
+import { DEMO, Product, WHATSAPP, brl, supabase } from './lib'
+
+function useNow(live: boolean) {
+  const [t, setT] = useState(() => Date.now())
+  useEffect(() => {
+    if (!live) return
+    let id = 0
+    const f = () => { setT(Date.now()); id = requestAnimationFrame(f) }
+    id = requestAnimationFrame(f)
+    return () => cancelAnimationFrame(id)
+  }, [live])
+  return t
+}
+
+function Dial({ dial, hand, size = 200, live = false }: { dial: string; hand: string; size?: number; live?: boolean }) {
+  const now = useNow(live)
+  const id = useId().replace(/:/g, '')
+  const d = live ? new Date(now) : new Date(2000, 0, 1, 10, 8, 36)
+  const s = d.getSeconds() + (live ? d.getMilliseconds() / 1000 : 0)
+  const m = d.getMinutes() + s / 60
+  const h = (d.getHours() % 12) + m / 60
+  const light = parseInt(dial.slice(1, 3), 16) > 200
+  const ink = light ? '#1a1a17' : '#e9e5d6'
+  const metal = `url(#m${id})`
+  return (
+    <svg viewBox="-100 -100 200 200" width={size} height={size} role="img" aria-label="Mostrador de relógio">
+      <defs>
+        <linearGradient id={`m${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f6f4ec" /><stop offset=".45" stopColor="#8d8b81" /><stop offset=".7" stopColor="#d8d5c8" /><stop offset="1" stopColor="#6f6d64" />
+        </linearGradient>
+        <radialGradient id={`v${id}`} cx=".32" cy=".28" r=".95">
+          <stop offset="0" stopColor="#fff" stopOpacity=".18" /><stop offset=".55" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".5" />
+        </radialGradient>
+      </defs>
+      <circle r="99" fill={metal} /><circle r="94" fill="#080807" /><circle r="90" fill={dial} />
+      {Array.from({ length: 72 }, (_, i) => (
+        <line key={i} y2="-90" transform={`rotate(${i * 5})`} stroke="#fff" strokeOpacity={i % 2 ? 0.02 : 0.06} strokeWidth="1.8" />
+      ))}
+      <circle r="90" fill={`url(#v${id})`} />
+      {Array.from({ length: 60 }, (_, i) => i % 5 !== 0 && (
+        <line key={i} y1="-86" y2="-89" transform={`rotate(${i * 6})`} stroke={ink} strokeOpacity=".55" strokeWidth=".7" />
+      ))}
+      {Array.from({ length: 12 }, (_, i) => {
+        const big = i % 3 === 0, w = big ? 4.8 : 3.2
+        return <rect key={i} x={-w / 2} y={-83} width={w} height={big ? 15 : 10} rx=".9" fill={metal} stroke="#050504" strokeWidth=".4" transform={`rotate(${i * 30})`} />
+      })}
+      <text y="-36" textAnchor="middle" fontFamily="Cormorant Garamond, serif" fontStyle="italic" fontSize="9.5" fill={ink}>Pellegrini</text>
+      <text y="44" textAnchor="middle" fontFamily="Jost, sans-serif" fontSize="3.6" letterSpacing="1.6" fill={ink} fillOpacity=".7">AUTOMATIC</text>
+      <g transform={`rotate(${h * 30})`}><path d="M-3.6 9 L-2.5 -44 L0 -53 L2.5 -44 L3.6 9Z" fill={metal} stroke="#050504" strokeWidth=".5" /></g>
+      <g transform={`rotate(${m * 6})`}><path d="M-2.7 9 L-1.8 -68 L0 -78 L1.8 -68 L2.7 9Z" fill={metal} stroke="#050504" strokeWidth=".5" /></g>
+      <g transform={`rotate(${s * 6})`}><line y1="20" y2="-80" stroke={hand} strokeWidth="1" /><circle cy="14" r="2.6" fill={hand} /></g>
+      <circle r="4.6" fill={metal} /><circle r="1.5" fill={dial} />
+      <path d="M-72 -46 A86 86 0 0 1 14 -84 Q-34 -62 -72 -46Z" fill="#fff" fillOpacity=".07" />
+    </svg>
+  )
+}
+
+const Photo = ({ p, size }: { p: Product; size: number }) =>
+  p.image_url ? <img src={p.image_url} alt={`${p.brand} ${p.model}`} loading="lazy" /> : <Dial dial={p.dial} hand={p.hand} size={size} />
+
+const stockLabel = (n: number) => (n === 0 ? 'Esgotado' : n <= 2 ? `Restam ${n}` : 'Disponível')
+
+type Line = { p: Product; qty: number }
+
+export default function App() {
+  const [products, setProducts] = useState<Product[]>(DEMO)
+  const [brand, setBrand] = useState('Todas')
+  const [sort, setSort] = useState('padrao')
+  const [cart, setCart] = useState<Line[]>([])
+  const [open, setOpen] = useState(false)
+  const [sel, setSel] = useState<Product | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    supabase?.from('products').select('*').order('brand').then(({ data }) => data?.length && setProducts(data as Product[]))
+  }, [])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setOpen(false) } }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+
+  const brands = useMemo(() => ['Todas', ...new Set(products.map(p => p.brand))], [products])
+  const shown = useMemo(() => {
+    const l = products.filter(p => brand === 'Todas' || p.brand === brand)
+    if (sort === 'menor') l.sort((a, b) => a.price_cents - b.price_cents)
+    if (sort === 'maior') l.sort((a, b) => b.price_cents - a.price_cents)
+    return l
+  }, [products, brand, sort])
+  const total = cart.reduce((s, l) => s + l.p.price_cents * l.qty, 0)
+  const count = cart.reduce((s, l) => s + l.qty, 0)
+
+  const add = (p: Product) => {
+    setCart(c => c.some(x => x.p.id === p.id)
+      ? c.map(x => (x.p.id === p.id ? { ...x, qty: Math.min(x.qty + 1, p.stock) } : x))
+      : [...c, { p, qty: 1 }])
+    setSel(null); setOpen(true)
+  }
+
+  const pay = async () => {
+    setBusy(true); setErr('')
+    try {
+      const r = await fetch('/api/checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: cart.map(l => ({ id: l.p.id, qty: l.qty })) })
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error)
+      location.href = j.url
+    } catch (e: any) { setErr(e.message || 'Não foi possível iniciar o pagamento.') }
+    setBusy(false)
+  }
+
+  const wa = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Olá! Vim pelo site da Pellegrini.")}` : ''
+
+  return (
+    <>
+      <header className="nav">
+        <nav><a href="#colecao">Coleção</a><a href="#atendimento">Atendimento</a></nav>
+        <a className="brandmark" href="/" aria-label="Pellegrini, página inicial"><img className="mono" src="/monograma.png" alt="" /><img className="nome" src="/pellegrini-nome.png" alt="Pellegrini" /></a>
+        <button className="bag" onClick={() => setOpen(true)}>Sacola{count ? ` (${count})` : ''}</button>
+      </header>
+
+      <section className="hero">
+        <div className="copy">
+          <h1>O tempo,<br />bem escolhido.</h1>
+          <p>Peças das maiores casas da relojoaria, com todos os detalhes à vista. Pix ou cartão em até 12x.</p>
+          <a className="cta" href="#colecao">Ver a coleção</a>
+        </div>
+        <div className="stage"><Dial dial="#10261f" hand="#d9cb7b" size={640} live /></div>
+      </section>
+
+      <section className="houses" aria-label="Marcas">
+        {brands.filter(b => b !== 'Todas').map(b => (
+          <button key={b} onClick={() => { setBrand(b); document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' }) }}>{b}</button>
+        ))}
+      </section>
+
+      <main id="colecao" className="wrap">
+        <div className="bar">
+          <div className="tabs">
+            {brands.map(b => <button key={b} className={b === brand ? 'on' : ''} onClick={() => setBrand(b)}>{b}</button>)}
+          </div>
+          <label className="sort">Ordenar
+            <select value={sort} onChange={e => setSort(e.target.value)}>
+              <option value="padrao">Seleção da casa</option><option value="menor">Menor preço</option><option value="maior">Maior preço</option>
+            </select>
+          </label>
+        </div>
+        <div className="grid">
+          {shown.map(p => (
+            <article key={p.id} className="piece">
+              <button className="plinth" onClick={() => setSel(p)} aria-label={`Ver ${p.brand} ${p.model}`}>
+                <span className={`tag ${p.stock === 0 ? 'out' : p.stock <= 2 ? 'low' : ''}`}>{stockLabel(p.stock)}</span>
+                <Photo p={p} size={230} />
+              </button>
+              <p className="brand">{p.brand}</p>
+              <h3>{p.model}</h3>
+              <p className="price">{brl(p.price_cents)}</p>
+            </article>
+          ))}
+        </div>
+      </main>
+
+      <section className="trust">
+        <div><h4>Pagamento protegido</h4><p>Pix, débito e crédito em até 12x, processados pelo Mercado Pago.</p></div>
+        <div><h4>Cada peça, por inteiro</h4><p>Modelo, caixa, mecanismo e estado informados antes de você decidir.</p></div>
+        <div><h4>Atendimento pessoal</h4><p>Dúvidas sobre uma peça? Fale com a gente antes de comprar.</p></div>
+      </section>
+
+      <section id="atendimento" className="concierge">
+        <h2>Prefere conversar antes de decidir?</h2>
+        {wa ? <a className="cta" href={wa} target="_blank" rel="noreferrer">Falar no WhatsApp</a> : <p className="muted">Em breve: atendimento por WhatsApp.</p>}
+      </section>
+
+      <footer><img className="flogo" src="/logo-pellegrini.png" alt="Pellegrini" /><span>Pagamento seguro via Mercado Pago · Pix, débito e crédito</span></footer>
+
+      {(open || sel) && <div className="veil" onClick={() => { setOpen(false); setSel(null) }} />}
+
+      {sel && (
+        <div className="detail" role="dialog" aria-modal="true" aria-label={`${sel.brand} ${sel.model}`}>
+          <button className="x" onClick={() => setSel(null)}>Fechar</button>
+          <div className="dview"><Photo p={sel} size={380} /></div>
+          <div className="dinfo">
+            <p className="brand">{sel.brand}</p>
+            <h2>{sel.model}</h2>
+            <p className="price big">{brl(sel.price_cents)}</p>
+            <p className="muted">ou até 12x no cartão · ou à vista no Pix</p>
+            <dl>
+              {sel.ref && <><dt>Referência</dt><dd>{sel.ref}</dd></>}
+              {sel.case_mm && <><dt>Caixa</dt><dd>{sel.case_mm} mm</dd></>}
+              {sel.movement && <><dt>Mecanismo</dt><dd>{sel.movement}</dd></>}
+              <dt>Estado</dt><dd>{sel.condition ?? 'Novo'}</dd>
+              <dt>Disponibilidade</dt><dd>{stockLabel(sel.stock)}</dd>
+            </dl>
+            <button className="cta" disabled={sel.stock === 0} onClick={() => add(sel)}>{sel.stock === 0 ? 'Esgotado' : 'Adicionar à sacola'}</button>
+            {wa && <a className="ghost" href={`${wa}%20Tenho%20interesse%20no%20${encodeURIComponent(`${sel.brand} ${sel.model}`)}.`} target="_blank" rel="noreferrer">Perguntar sobre esta peça</a>}
+          </div>
+        </div>
+      )}
+
+      <aside className={`drawer ${open ? 'open' : ''}`} aria-hidden={!open}>
+        <div className="dh"><h2>Sua sacola</h2><button onClick={() => setOpen(false)}>Fechar</button></div>
+        {!cart.length && <p className="muted">Sua sacola está vazia. Escolha uma peça na coleção.</p>}
+        {cart.map(l => (
+          <div key={l.p.id} className="line">
+            <div><span className="brand">{l.p.brand}</span><br />{l.p.model}<br /><small>{l.qty} × {brl(l.p.price_cents)}</small></div>
+            <button onClick={() => setCart(c => c.filter(x => x.p.id !== l.p.id))}>Remover</button>
+          </div>
+        ))}
+        {!!cart.length && (
+          <div>
+            <p className="tot"><span>Total</span><strong>{brl(total)}</strong></p>
+            {err && <p className="err" role="alert">{err}</p>}
+            <button className="cta full" disabled={busy} onClick={pay}>{busy ? 'Abrindo pagamento…' : 'Pagar com Pix ou cartão'}</button>
+          </div>
+        )}
+      </aside>
+    </>
+  )
+}

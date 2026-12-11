@@ -45,7 +45,7 @@ function Dial({ dial, hand, size = 200, live = false }: { dial: string; hand: st
         const big = i % 3 === 0, w = big ? 4.8 : 3.2
         return <rect key={i} x={-w / 2} y={-83} width={w} height={big ? 15 : 10} rx=".9" fill={metal} stroke="#050504" strokeWidth=".4" transform={`rotate(${i * 30})`} />
       })}
-      <text y="-36" textAnchor="middle" fontFamily="Cormorant Garamond, serif" fontStyle="italic" fontSize="9.5" fill={ink}>Lemon'clock</text>
+      <text y="-36" textAnchor="middle" fontFamily="Cormorant Garamond, serif" fontStyle="italic" fontSize="9.5" fill={ink}>Pellegrini</text>
       <text y="44" textAnchor="middle" fontFamily="Jost, sans-serif" fontSize="3.6" letterSpacing="1.6" fill={ink} fillOpacity=".7">AUTOMATIC</text>
       <g transform={`rotate(${h * 30})`}><path d="M-3.6 9 L-2.5 -44 L0 -53 L2.5 -44 L3.6 9Z" fill={metal} stroke="#050504" strokeWidth=".5" /></g>
       <g transform={`rotate(${m * 6})`}><path d="M-2.7 9 L-1.8 -68 L0 -78 L1.8 -68 L2.7 9Z" fill={metal} stroke="#050504" strokeWidth=".5" /></g>
@@ -113,13 +113,13 @@ export default function App() {
     setBusy(false)
   }
 
-  const wa = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Olá! Vim pelo site da Lemon'clock.")}` : ''
+  const wa = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Olá! Vim pelo site da Pellegrini.")}` : ''
 
   return (
     <>
       <header className="nav">
         <nav><a href="#colecao">Coleção</a><a href="#atendimento">Atendimento</a></nav>
-        <a className="logo" href="/">Lemon<i>'</i>clock</a>
+        <a className="brandmark" href="/" aria-label="Pellegrini, página inicial"><img className="mono" src="/monograma.png" alt="" /><img className="nome" src="/pellegrini-nome.png" alt="Pellegrini" /></a>
         <button className="bag" onClick={() => setOpen(true)}>Sacola{count ? ` (${count})` : ''}</button>
       </header>
 
@@ -175,7 +175,7 @@ export default function App() {
         {wa ? <a className="cta" href={wa} target="_blank" rel="noreferrer">Falar no WhatsApp</a> : <p className="muted">Em breve: atendimento por WhatsApp.</p>}
       </section>
 
-      <footer><span className="logo">Lemon<i>'</i>clock</span><span>Pagamento seguro via Mercado Pago · Pix, débito e crédito</span></footer>
+      <footer><img className="flogo" src="/logo-pellegrini.png" alt="Pellegrini" /><span>Pagamento seguro via Mercado Pago · Pix, débito e crédito</span></footer>
 
       {(open || sel) && <div className="veil" onClick={() => { setOpen(false); setSel(null) }} />}
 
