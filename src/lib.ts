@@ -3,12 +3,16 @@ import { createClient } from '@supabase/supabase-js'
 export type Product = {
   id: string; brand: string; model: string; price_cents: number; stock: number; dial: string; hand: string
   ref?: string | null; case_mm?: number | null; movement?: string | null; condition?: string | null; image_url?: string | null
+  images?: string[] | null
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supabase = url && key ? createClient(url, key) : null
 export const WHATSAPP = import.meta.env.VITE_WHATSAPP as string | undefined
+
+// Galeria: a primeira foto é a capa. Cai para image_url se a peça ainda não tem galeria.
+export const gallery = (p: Product): string[] => (p.images?.length ? p.images : p.image_url ? [p.image_url] : [])
 
 export const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 

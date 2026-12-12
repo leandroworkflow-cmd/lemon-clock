@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { DEMO, Product, WHATSAPP, brl, supabase } from './lib'
+import { DEMO, Product, WHATSAPP, brl, gallery, supabase } from './lib'
 
 function useNow(live: boolean) {
   const [t, setT] = useState(() => Date.now())
@@ -56,8 +56,10 @@ function Dial({ dial, hand, size = 200, live = false }: { dial: string; hand: st
   )
 }
 
-const Photo = ({ p, size }: { p: Product; size: number }) =>
-  p.image_url ? <img src={p.image_url} alt={`${p.brand} ${p.model}`} loading="lazy" /> : <Dial dial={p.dial} hand={p.hand} size={size} />
+const Photo = ({ p, size, i = 0 }: { p: Product; size: number; i?: number }) => {
+  const g = gallery(p)
+  return g[i] ? <img src={g[i]} alt={`${p.brand} ${p.model}, foto ${i + 1}`} loading="lazy" /> : <Dial dial={p.dial} hand={p.hand} size={size} />
+}
 
 const stockLabel = (n: number) => (n === 0 ? 'Esgotado' : n <= 2 ? `Restam ${n}` : 'Disponível')
 
@@ -70,6 +72,7 @@ export default function App() {
   const [cart, setCart] = useState<Line[]>([])
   const [open, setOpen] = useState(false)
   const [sel, setSel] = useState<Product | null>(null)
+  const [ph, setPh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -152,9 +155,10 @@ export default function App() {
         <div className="grid">
           {shown.map(p => (
             <article key={p.id} className="piece">
-              <button className="plinth" onClick={() => setSel(p)} aria-label={`Ver ${p.brand} ${p.model}`}>
+              <button className="plinth" onClick={() => { setSel(p); setPh(0) }} aria-label={`Ver ${p.brand} ${p.model}`}>
                 <span className={`tag ${p.stock === 0 ? 'out' : p.stock <= 2 ? 'low' : ''}`}>{stockLabel(p.stock)}</span>
                 <Photo p={p} size={230} />
+                {gallery(p)[1] && <img className="alt" src={gallery(p)[1]} alt="" loading="lazy" />}
               </button>
               <p className="brand">{p.brand}</p>
               <h3>{p.model}</h3>
@@ -182,7 +186,16 @@ export default function App() {
       {sel && (
         <div className="detail" role="dialog" aria-modal="true" aria-label={`${sel.brand} ${sel.model}`}>
           <button className="x" onClick={() => setSel(null)}>Fechar</button>
-          <div className="dview"><Photo p={sel} size={380} /></div>
+          <div className="dleft">
+            <div className="dview"><Photo p={sel} size={380} i={ph} /></div>
+            {gallery(sel).length > 1 && (
+              <div className="thumbs">
+                {gallery(sel).map((u, i) => (
+                  <button key={u} className={i === ph ? 'on' : ''} onClick={() => setPh(i)} aria-label={`Ver foto ${i + 1}`}><img src={u} alt="" /></button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="dinfo">
             <p className="brand">{sel.brand}</p>
             <h2>{sel.model}</h2>

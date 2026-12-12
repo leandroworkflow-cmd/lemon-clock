@@ -60,6 +60,14 @@ dt{color:var(--steel)}
 .line .brand{font-family:var(--serif);font-style:italic;color:var(--gold)}
 .tot{display:flex;justify-content:space-between;font-size:1.2rem;margin:24px 0}
 .err{color:#e08a8a;margin-bottom:12px}
+.plinth .alt{position:absolute;inset:0;opacity:0;transition:opacity .35s}
+.plinth:hover .alt{opacity:1}
+.dleft{display:flex;flex-direction:column;background:radial-gradient(circle at 50% 40%,#2a2b25,var(--gra) 72%)}
+.dleft .dview{flex:1;background:none}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;padding:0 30px 26px}
+.thumbs button{width:68px;height:68px;padding:0;border:1px solid var(--line);border-radius:2px;background:var(--gra);overflow:hidden}
+.thumbs button.on{border-color:var(--gold)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
 @media(max-width:860px){
   .hero{grid-template-columns:1fr;padding-top:40px;text-align:left}.stage svg{width:78vw}
   .nav nav{display:none}.nav{grid-template-columns:auto 1fr}.brandmark .mono{height:36px}.brandmark .nome{height:15px}
