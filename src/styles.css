@@ -68,6 +68,15 @@ dt{color:var(--steel)}
 .thumbs button{width:68px;height:68px;padding:0;border:1px solid var(--line);border-radius:2px;background:var(--gra);overflow:hidden}
 .thumbs button.on{border-color:var(--gold)}
 .thumbs img{width:100%;height:100%;object-fit:cover}
+.small{font-size:.85rem;margin:-8px 0 18px}
+.notice{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 5vw;background:var(--pan);border-bottom:1px solid var(--gold);color:var(--bone)}
+.notice.erro{border-color:#c77}.notice button{background:none;border:1px solid var(--line);padding:5px 14px;border-radius:2px}
+.chk{display:grid;gap:12px}.chk label{display:grid;gap:4px;color:var(--steel);font-size:.85rem}
+.chk input,.chk select{background:var(--gra);border:1px solid var(--line);color:var(--bone);padding:10px 12px;border-radius:2px;font:inherit}
+.chk input:focus,.chk select:focus{outline:2px solid var(--gold);outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.back{justify-self:start;background:none;border:0;color:var(--steel);padding:0}
+.sum{border-top:1px solid var(--line);margin-top:6px;padding-top:12px}.sum p{display:flex;justify-content:space-between;color:var(--steel)}.sum .tot{margin:10px 0 4px;color:var(--bone)}
 @media(max-width:860px){
   .hero{grid-template-columns:1fr;padding-top:40px;text-align:left}.stage svg{width:78vw}
   .nav nav{display:none}.nav{grid-template-columns:auto 1fr}.brandmark .mono{height:36px}.brandmark .nome{height:15px}

@@ -26,3 +26,16 @@
 .up input{position:absolute;opacity:0;width:1px;height:1px}
 .acts{display:flex;justify-content:flex-end;margin-top:36px}
 @media(max-width:720px){.g2{grid-template-columns:1fr}.rows li{grid-template-columns:72px 1fr}.rows li .stk,.rows li>div:last-child{grid-column:1/-1}}
+
+.tabs2,.chips2{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 8px}
+.tabs2 button,.chips2 button{background:none;border:1px solid var(--line);color:var(--steel);padding:8px 18px;border-radius:2px}
+.tabs2 .on,.chips2 .on{color:var(--bone);border-color:var(--gold)}
+.ord{border:1px solid var(--line);background:var(--gra);padding:20px;margin-top:18px}
+.ord header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:14px}
+.tot2{margin-left:auto;font-size:1.2rem}
+.badge{font-size:.8rem;padding:2px 10px;border-radius:2px;border:1px solid var(--line)}
+.badge.paid{border-color:var(--gold);color:var(--gold)}.badge.shipped{color:#9bd09b;border-color:#9bd09b}.badge.pending{color:var(--steel)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.cols h4{font-family:var(--serif);font-weight:400;font-size:1.2rem;color:var(--gold);margin-bottom:4px}
+.cols p{line-height:1.55}.cols a{color:var(--bone)}
+.shipbox{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}.shipbox input{flex:1;min-width:220px}
+@media(max-width:720px){.cols{grid-template-columns:1fr}}

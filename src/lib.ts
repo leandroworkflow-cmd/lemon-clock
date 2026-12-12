@@ -29,3 +29,10 @@ export const DEMO: Product[] = [
 ].map(([brand, model, price_cents, stock, dial, hand, case_mm, movement], i) => ({
   id: `demo-${i}`, brand, model, price_cents, stock, dial, hand, case_mm, movement, condition: 'Novo'
 })) as Product[]
+
+export type Cliente = { nome: string; email: string; telefone: string; cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string }
+export const CLIENTE_VAZIO: Cliente = { nome: '', email: '', telefone: '', cep: '', rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' }
+export const UFS = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO']
+const KEY = 'pellegrini:cliente'
+export const loadCliente = (): Cliente => { try { return { ...CLIENTE_VAZIO, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return CLIENTE_VAZIO } }
+export const saveCliente = (c: Cliente) => { try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* sem storage */ } }

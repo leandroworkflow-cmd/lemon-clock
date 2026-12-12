@@ -75,6 +75,7 @@ function Panel() {
   const [list, setList] = useState<Product[]>([])
   const [form, setForm] = useState<Form | null>(null)
   const [msg, setMsg] = useState('')
+  const [tab, setTab] = useState<'pecas' | 'pedidos'>('pecas')
 
   const load = useCallback(async () => {
     const { data, error } = await supabase!.from('products').select('*').order('brand')
@@ -103,6 +104,11 @@ function Panel() {
         <img src="/logo-pellegrini.png" alt="Pellegrini" className="alogo" />
         <div><a className="btn" href="/">Ver site</a><button className="btn" onClick={() => supabase!.auth.signOut()}>Sair</button></div>
       </header>
+      <div className="tabs2">
+        <button className={tab === 'pecas' ? 'on' : ''} onClick={() => setTab('pecas')}>Peças</button>
+        <button className={tab === 'pedidos' ? 'on' : ''} onClick={() => setTab('pedidos')}>Pedidos</button>
+      </div>
+      {tab === 'pedidos' ? <Orders /> : <>
       <div className="bar2"><h1>Peças ({list.length})</h1><button className="btn gold" onClick={() => setForm(blank)}>Nova peça</button></div>
       {msg && <p className="err" role="alert">{msg}</p>}
       <ul className="rows">
@@ -118,6 +124,7 @@ function Panel() {
         ))}
       </ul>
       {!list.length && <p className="muted">Nenhuma peça ainda. Clique em “Nova peça”.</p>}
+      </>}
     </main>
   )
 }
@@ -210,5 +217,83 @@ function Editor({ init, brands, onDone, onCancel }: { init: Form; brands: string
         <div className="acts"><button type="button" className="btn" onClick={cancel} disabled={busy}>Cancelar</button><button className="btn gold" disabled={busy}>{busy ? 'Aguarde…' : 'Salvar peça'}</button></div>
       </form>
     </main>
+  )
+}
+
+type Order = {
+  id: string; numero: number; created_at: string; status: string; total_cents: number; shipping_cents: number
+  items: { title: string; qty: number; price_cents: number }[]
+  customer: { nome: string; email: string; telefone: string } | null
+  address: { cep: string; rua: string; numero: string; complemento?: string; bairro: string; cidade: string; uf: string } | null
+  payment_method?: string | null; tracking?: string | null
+}
+const STATUS: Record<string, string> = { pending: 'Aguardando pagamento', paid: 'Pago', shipped: 'Enviado' }
+const METODO: Record<string, string> = { account_money: 'Saldo Mercado Pago', bank_transfer: 'Pix', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', ticket: 'Boleto' }
+const wpp = (t?: string) => { const d = (t ?? '').replace(/\D/g, ''); return d ? `https://wa.me/${d.length <= 11 ? '55' + d : d}` : '' }
+
+function Orders() {
+  const [list, setList] = useState<Order[]>([])
+  const [flt, setFlt] = useState('paid')
+  const [msg, setMsg] = useState('')
+  const load = useCallback(async () => {
+    const { data, error } = await supabase!.from('orders').select('*').order('created_at', { ascending: false }).limit(200)
+    if (error) setMsg(error.message); else setList(data as Order[])
+  }, [])
+  useEffect(() => { load() }, [load])
+  const count = (st: string) => list.filter(o => o.status === st).length
+  const shown = flt === 'all' ? list : list.filter(o => o.status === flt)
+  const ship = async (o: Order, tracking: string) => {
+    const { error } = await supabase!.from('orders').update({ status: 'shipped', tracking: tracking.trim() || null, shipped_at: new Date().toISOString() }).eq('id', o.id)
+    if (error) setMsg(error.message); else load()
+  }
+  return (
+    <section>
+      <div className="chips2">
+        {([['paid', 'Para enviar'], ['shipped', 'Enviados'], ['pending', 'Aguardando pagamento'], ['all', 'Todos']] as const).map(([k, l]) => (
+          <button key={k} className={flt === k ? 'on' : ''} onClick={() => setFlt(k)}>{l}{k !== 'all' ? ` (${count(k)})` : ''}</button>
+        ))}
+        <button onClick={load}>Atualizar</button>
+      </div>
+      {msg && <p className="err" role="alert">{msg}</p>}
+      {shown.map(o => <OrderCard key={o.id} o={o} onShip={ship} />)}
+      {!shown.length && <p className="muted">Nenhum pedido nesta lista.</p>}
+    </section>
+  )
+}
+
+function OrderCard({ o, onShip }: { o: Order; onShip: (o: Order, tracking: string) => void }) {
+  const [tr, setTr] = useState('')
+  const a = o.address, c = o.customer, link = wpp(c?.telefone)
+  return (
+    <article className="ord">
+      <header>
+        <strong>Pedido #{o.numero}</strong>
+        <span className="muted">{new Date(o.created_at).toLocaleString('pt-BR')}</span>
+        <span className={`badge ${o.status}`}>{STATUS[o.status] ?? o.status}</span>
+        <b className="tot2">{brl(o.total_cents)}</b>
+      </header>
+      <div className="cols">
+        <div>
+          <h4>Cliente</h4>
+          <p>{c?.nome}<br />{c?.email}<br />{link ? <a href={link} target="_blank" rel="noreferrer">{c?.telefone} · abrir WhatsApp</a> : c?.telefone}</p>
+        </div>
+        <div>
+          <h4>Entrega</h4>
+          {a ? <p>{a.rua}, {a.numero}{a.complemento ? ` — ${a.complemento}` : ''}<br />{a.bairro} · {a.cidade}/{a.uf}<br />CEP {a.cep}</p> : <p className="muted">sem endereço</p>}
+        </div>
+        <div>
+          <h4>Itens</h4>
+          <p>{o.items.map((i, k) => <span key={k}>{i.qty}× {i.title}<br /></span>)}
+            <span className="muted">Frete: {o.shipping_cents ? brl(o.shipping_cents) : 'grátis'}{o.payment_method ? ` · ${METODO[o.payment_method] ?? o.payment_method}` : ''}</span></p>
+        </div>
+      </div>
+      {o.status === 'paid' && (
+        <div className="shipbox">
+          <input placeholder="Código de rastreio (opcional)" value={tr} onChange={e => setTr(e.target.value)} aria-label="Código de rastreio" />
+          <button className="btn gold" onClick={() => onShip(o, tr)}>Marcar como enviado</button>
+        </div>
+      )}
+      {o.status === 'shipped' && o.tracking && <p className="muted">Rastreio: {o.tracking}</p>}
+    </article>
   )
 }

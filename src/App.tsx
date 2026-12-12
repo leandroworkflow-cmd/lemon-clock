@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import { DEMO, Product, WHATSAPP, brl, gallery, supabase } from './lib'
+import { FormEvent, useEffect, useId, useMemo, useState } from 'react'
+import { Cliente, DEMO, Product, UFS, WHATSAPP, brl, gallery, loadCliente, saveCliente, supabase } from './lib'
 
 function useNow(live: boolean) {
   const [t, setT] = useState(() => Date.now())
@@ -75,6 +75,16 @@ export default function App() {
   const [ph, setPh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [step, setStep] = useState<'sacola' | 'dados'>('sacola')
+  const [cli, setCli] = useState<Cliente>(loadCliente)
+  const [quote, setQuote] = useState<{ subtotal_cents: number; frete_cents: number; total_cents: number } | null>(null)
+  const ret = useMemo(() => {
+    const q = new URLSearchParams(location.search)
+    return q.has('pago') ? 'pago' : q.has('pendente') ? 'pendente' : q.has('erro') ? 'erro' : ''
+  }, [])
+  const [showRet, setShowRet] = useState(!!ret)
+  useEffect(() => { if (ret) history.replaceState(null, '', '/') }, [ret])
+  useEffect(() => { if (!cart.length) setStep('sacola') }, [cart.length])
 
   useEffect(() => {
     supabase?.from('products').select('*').order('brand').then(({ data }) => data?.length && setProducts(data as Product[]))
@@ -95,6 +105,35 @@ export default function App() {
   const total = cart.reduce((s, l) => s + l.p.price_cents * l.qty, 0)
   const count = cart.reduce((s, l) => s + l.qty, 0)
 
+  useEffect(() => {
+    setQuote(null)
+    if (step !== 'dados' || !cli.uf || !cart.length) return
+    let alive = true
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch('/api/checkout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'quote', uf: cli.uf, items: cart.map(l => ({ id: l.p.id, qty: l.qty })) })
+        })
+        const j = await r.json()
+        if (!alive) return
+        if (r.ok) { setQuote(j); setErr('') } else setErr(j.error || '')
+      } catch { /* sem rede */ }
+    }, 250)
+    return () => { alive = false; clearTimeout(t) }
+  }, [step, cli.uf, cart])
+
+  const set = (k: keyof Cliente) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const v = e.target.value; setCli(c => ({ ...c, [k]: v })) }
+  const onCep = async (v: string) => {
+    const d = v.replace(/\D/g, '').slice(0, 8)
+    setCli(c => ({ ...c, cep: d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d }))
+    if (d.length !== 8) return
+    try {
+      const j = await fetch(`https://viacep.com.br/ws/${d}/json/`).then(r => r.json())
+      if (!j.erro) setCli(c => ({ ...c, rua: j.logradouro || c.rua, bairro: j.bairro || c.bairro, cidade: j.localidade || c.cidade, uf: j.uf || c.uf }))
+    } catch { /* preenche à mão */ }
+  }
+
   const add = (p: Product) => {
     setCart(c => c.some(x => x.p.id === p.id)
       ? c.map(x => (x.p.id === p.id ? { ...x, qty: Math.min(x.qty + 1, p.stock) } : x))
@@ -102,12 +141,16 @@ export default function App() {
     setSel(null); setOpen(true)
   }
 
-  const pay = async () => {
-    setBusy(true); setErr('')
+  const pay = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(''); saveCliente(cli)
     try {
       const r = await fetch('/api/checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: cart.map(l => ({ id: l.p.id, qty: l.qty })) })
+        body: JSON.stringify({
+          action: 'pay', items: cart.map(l => ({ id: l.p.id, qty: l.qty })),
+          customer: { nome: cli.nome, email: cli.email, telefone: cli.telefone },
+          address: { cep: cli.cep, rua: cli.rua, numero: cli.numero, complemento: cli.complemento, bairro: cli.bairro, cidade: cli.cidade, uf: cli.uf }
+        })
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error)
@@ -125,6 +168,15 @@ export default function App() {
         <a className="brandmark" href="/" aria-label="Pellegrini, página inicial"><img className="mono" src="/monograma.png" alt="" /><img className="nome" src="/pellegrini-nome.png" alt="Pellegrini" /></a>
         <button className="bag" onClick={() => setOpen(true)}>Sacola{count ? ` (${count})` : ''}</button>
       </header>
+
+      {showRet && (
+        <div className={`notice ${ret}`} role="status">
+          <span>{ret === 'pago' ? 'Pagamento recebido. Obrigado! Vamos confirmar o seu pedido e entrar em contato pelo WhatsApp.'
+            : ret === 'pendente' ? 'Seu pagamento está pendente. Assim que o Pix ou o cartão for confirmado, avisamos você.'
+            : 'O pagamento não foi concluído. Você pode tentar de novo quando quiser.'}</span>
+          <button onClick={() => setShowRet(false)} aria-label="Fechar aviso">Fechar</button>
+        </div>
+      )}
 
       <section className="hero">
         <div className="copy">
@@ -215,20 +267,49 @@ export default function App() {
       )}
 
       <aside className={`drawer ${open ? 'open' : ''}`} aria-hidden={!open}>
-        <div className="dh"><h2>Sua sacola</h2><button onClick={() => setOpen(false)}>Fechar</button></div>
-        {!cart.length && <p className="muted">Sua sacola está vazia. Escolha uma peça na coleção.</p>}
-        {cart.map(l => (
-          <div key={l.p.id} className="line">
-            <div><span className="brand">{l.p.brand}</span><br />{l.p.model}<br /><small>{l.qty} × {brl(l.p.price_cents)}</small></div>
-            <button onClick={() => setCart(c => c.filter(x => x.p.id !== l.p.id))}>Remover</button>
-          </div>
-        ))}
-        {!!cart.length && (
-          <div>
-            <p className="tot"><span>Total</span><strong>{brl(total)}</strong></p>
+        <div className="dh"><h2>{step === 'dados' ? 'Entrega' : 'Sua sacola'}</h2><button onClick={() => setOpen(false)}>Fechar</button></div>
+        {step === 'sacola' ? (
+          <>
+            {!cart.length && <p className="muted">Sua sacola está vazia. Escolha uma peça na coleção.</p>}
+            {cart.map(l => (
+              <div key={l.p.id} className="line">
+                <div><span className="brand">{l.p.brand}</span><br />{l.p.model}<br /><small>{l.qty} × {brl(l.p.price_cents)}</small></div>
+                <button onClick={() => setCart(c => c.filter(x => x.p.id !== l.p.id))}>Remover</button>
+              </div>
+            ))}
+            {!!cart.length && (
+              <div>
+                <p className="tot"><span>Subtotal</span><strong>{brl(total)}</strong></p>
+                <p className="muted small">O frete é calculado no próximo passo.</p>
+                <button className="cta full" onClick={() => setStep('dados')}>Continuar</button>
+              </div>
+            )}
+          </>
+        ) : (
+          <form className="chk" onSubmit={pay}>
+            <button type="button" className="back" onClick={() => setStep('sacola')}>← Voltar à sacola</button>
+            <label>Nome completo<input required value={cli.nome} onChange={set('nome')} autoComplete="name" /></label>
+            <label>E-mail<input required type="email" value={cli.email} onChange={set('email')} autoComplete="email" /></label>
+            <label>WhatsApp (com DDD)<input required inputMode="tel" value={cli.telefone} onChange={set('telefone')} autoComplete="tel" /></label>
+            <label>CEP<input required inputMode="numeric" value={cli.cep} onChange={e => onCep(e.target.value)} autoComplete="postal-code" /></label>
+            <label>Rua<input required value={cli.rua} onChange={set('rua')} autoComplete="address-line1" /></label>
+            <div className="row2">
+              <label>Número<input required value={cli.numero} onChange={set('numero')} /></label>
+              <label>Complemento<input value={cli.complemento} onChange={set('complemento')} /></label>
+            </div>
+            <label>Bairro<input required value={cli.bairro} onChange={set('bairro')} /></label>
+            <div className="row2">
+              <label>Cidade<input required value={cli.cidade} onChange={set('cidade')} /></label>
+              <label>Estado<select required value={cli.uf} onChange={set('uf')}><option value="">—</option>{UFS.map(u => <option key={u}>{u}</option>)}</select></label>
+            </div>
+            <div className="sum">
+              <p><span>Subtotal</span><span>{brl(total)}</span></p>
+              <p><span>Frete</span><span>{!cli.uf ? 'informe o estado' : !quote ? 'calculando…' : quote.frete_cents === 0 ? 'Grátis' : brl(quote.frete_cents)}</span></p>
+              <p className="tot"><span>Total</span><strong>{brl(quote ? quote.total_cents : total)}</strong></p>
+            </div>
             {err && <p className="err" role="alert">{err}</p>}
-            <button className="cta full" disabled={busy} onClick={pay}>{busy ? 'Abrindo pagamento…' : 'Pagar com Pix ou cartão'}</button>
-          </div>
+            <button className="cta full" disabled={busy || !quote}>{busy ? 'Abrindo pagamento…' : 'Pagar com Pix ou cartão'}</button>
+          </form>
         )}
       </aside>
     </>

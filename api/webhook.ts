@@ -11,6 +11,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (pay.status === 'approved' && pay.external_reference) {
     const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     await db.rpc('confirm_order', { p_order: pay.external_reference })
+    await db.from('orders').update({ payment_id: String(pay.id), payment_method: pay.payment_type_id ?? null }).eq('id', pay.external_reference)
   }
   res.status(200).end()
 }
