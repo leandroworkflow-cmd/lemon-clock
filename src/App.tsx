@@ -63,6 +63,16 @@ const Photo = ({ p, size, i = 0 }: { p: Product; size: number; i?: number }) => 
 
 const stockLabel = (n: number) => (n === 0 ? 'Esgotado' : n <= 2 ? `Restam ${n}` : 'Disponível')
 
+const Svg = ({ children }: { children: React.ReactNode }) => (
+  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+)
+const IMenu = () => <Svg><path d="M5 9h22M5 16h22M5 23h22" /></Svg>
+const ISearch = () => <Svg><circle cx="14" cy="14" r="8" /><path d="m20 20 7 7" /></Svg>
+const IBag = () => <Svg><path d="M7 11h18l-1.5 16h-15z" /><path d="M12 11V9a4 4 0 0 1 8 0v2" /></Svg>
+const IShield = () => <Svg><path d="M16 3 6 7v8c0 7 4 11 10 14 6-3 10-7 10-14V7z" /><path d="m11.5 16 3.5 3.5 6-7" /></Svg>
+const IDiamond = () => <Svg><path d="M9 6h14l5 7-12 14L4 13z" /><path d="M4 13h24M12 6l-3 7 7 14 7-14-3-7" /></Svg>
+const ITruck = () => <Svg><path d="M3 9h17v14H3zM20 14h6l3 4v5h-9" /><circle cx="9" cy="24" r="2.5" /><circle cx="24" cy="24" r="2.5" /></Svg>
+
 type Line = { p: Product; qty: number }
 
 export default function App() {
@@ -73,6 +83,9 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [sel, setSel] = useState<Product | null>(null)
   const [ph, setPh] = useState(0)
+  const [menu, setMenu] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [step, setStep] = useState<'sacola' | 'dados'>('sacola')
@@ -90,18 +103,19 @@ export default function App() {
     supabase?.from('products').select('*').order('brand').then(({ data }) => data?.length && setProducts(data as Product[]))
   }, [])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setOpen(false) } }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setOpen(false); setMenu(false); setSearchOpen(false) } }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
 
   const brands = useMemo(() => ['Todas', ...new Set(products.map(p => p.brand))], [products])
   const shown = useMemo(() => {
-    const l = products.filter(p => brand === 'Todas' || p.brand === brand)
+    const t = q.trim().toLowerCase()
+    const l = products.filter(p => (brand === 'Todas' || p.brand === brand) && (!t || `${p.brand} ${p.model}`.toLowerCase().includes(t)))
     if (sort === 'menor') l.sort((a, b) => a.price_cents - b.price_cents)
     if (sort === 'maior') l.sort((a, b) => b.price_cents - a.price_cents)
     return l
-  }, [products, brand, sort])
+  }, [products, brand, sort, q])
   const total = cart.reduce((s, l) => s + l.p.price_cents * l.qty, 0)
   const count = cart.reduce((s, l) => s + l.qty, 0)
 
@@ -164,9 +178,21 @@ export default function App() {
   return (
     <>
       <header className="nav">
-        <nav><a href="#colecao">Coleção</a><a href="#atendimento">Atendimento</a></nav>
-        <a className="brandmark" href="/" aria-label="Pellegrini, página inicial"><img className="mono" src="/monograma.png" alt="" /><img className="nome" src="/pellegrini-nome.png" alt="Pellegrini" /></a>
-        <button className="bag" onClick={() => setOpen(true)}>Sacola{count ? ` (${count})` : ''}</button>
+        <button className="ib" onClick={() => setMenu(true)} aria-label="Abrir menu"><IMenu /></button>
+        <a className="brandmark" href="/" aria-label="Pellegrini, página inicial">
+          <img src="/monograma-claro.png" alt="" /><span>Pellegrini</span>
+        </a>
+        <div className="tools">
+          <button className="ib" onClick={() => setSearchOpen(v => !v)} aria-label="Buscar relógios" aria-expanded={searchOpen}><ISearch /></button>
+          <button className="ib" onClick={() => setOpen(true)} aria-label={`Sacola${count ? `, ${count} item(ns)` : ''}`}>
+            <IBag />{count > 0 && <span className="cnt">{count}</span>}
+          </button>
+        </div>
+        {searchOpen && (
+          <form className="sbar" role="search" onSubmit={e => { e.preventDefault(); document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' }) }}>
+            <input autoFocus type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por marca ou modelo" aria-label="Buscar por marca ou modelo" />
+          </form>
+        )}
       </header>
 
       {showRet && (
@@ -179,13 +205,22 @@ export default function App() {
       )}
 
       <section className="hero">
-        <div className="copy">
-          <h1>O tempo,<br />bem escolhido.</h1>
-          <p>Peças das maiores casas da relojoaria, com todos os detalhes à vista. Pix ou cartão em até 12x.</p>
-          <a className="cta" href="#colecao">Ver a coleção</a>
+        <img className="hero-img" src="/hero.webp" alt="Relógios sobre pedestais de mármore preto com detalhes dourados" />
+        <div className="hero-copy">
+          <img className="big-mono" src="/monograma-claro.png" alt="" />
+          <h1 className="big-name">Pellegrini</h1>
+          <p className="slogan">Tempo é estilo.<br />Estilo é Pellegrini.</p>
+          <span className="rule" />
+          <p className="sub">Relógios de alta relojoaria, design atemporal e precisão absoluta.</p>
+          <a className="btn-outline" href="#colecao">Explorar coleção <span aria-hidden="true">→</span></a>
         </div>
-        <div className="stage"><Dial dial="#10261f" hand="#d9cb7b" size={640} live /></div>
       </section>
+
+      <div className="tbar">
+        <div><IShield />Compra segura</div>
+        <div><IDiamond />Produtos originais</div>
+        <div><ITruck />Entrega em todo o Brasil</div>
+      </div>
 
       <section className="houses" aria-label="Marcas">
         {brands.filter(b => b !== 'Todas').map(b => (
@@ -233,7 +268,7 @@ export default function App() {
 
       <footer><img className="flogo" src="/logo-pellegrini.png" alt="Pellegrini" /><span>Pagamento seguro via Mercado Pago · Pix, débito e crédito</span></footer>
 
-      {(open || sel) && <div className="veil" onClick={() => { setOpen(false); setSel(null) }} />}
+      {(open || sel || menu) && <div className="veil" onClick={() => { setOpen(false); setSel(null); setMenu(false) }} />}
 
       {sel && (
         <div className="detail" role="dialog" aria-modal="true" aria-label={`${sel.brand} ${sel.model}`}>
@@ -265,6 +300,19 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <aside className={`drawer left ${menu ? 'open' : ''}`} aria-hidden={!menu}>
+        <div className="dh"><h2>Menu</h2><button onClick={() => setMenu(false)}>Fechar</button></div>
+        <nav className="menu">
+          <a href="#colecao" onClick={() => { setBrand('Todas'); setMenu(false) }}>Coleção</a>
+          <p className="muted">Marcas</p>
+          {brands.filter(b => b !== 'Todas').map(b => (
+            <button key={b} onClick={() => { setBrand(b); setMenu(false); document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' }) }}>{b}</button>
+          ))}
+          <a href="#atendimento" onClick={() => setMenu(false)}>Atendimento</a>
+          {wa && <a href={wa} target="_blank" rel="noreferrer">WhatsApp</a>}
+        </nav>
+      </aside>
 
       <aside className={`drawer ${open ? 'open' : ''}`} aria-hidden={!open}>
         <div className="dh"><h2>{step === 'dados' ? 'Entrega' : 'Sua sacola'}</h2><button onClick={() => setOpen(false)}>Fechar</button></div>
